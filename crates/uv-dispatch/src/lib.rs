@@ -375,6 +375,13 @@ impl BuildContext for BuildDispatch<'_> {
         let resolver_env = ResolverEnvironment::specific(marker_env);
         let tags = self.interpreter.tags()?;
 
+        // Build-requirement resolution must use host tags. A parent universal
+        // resolve caches `VersionMap`s with `tags=None`, which marks every
+        // platform's wheels as compatible and can leave `best_wheel` pointing
+        // at e.g. a macOS artifact. Reuse of that cache here would install the
+        // wrong wheel into the isolated build environment (astral-sh/uv#23593).
+        let index = InMemoryIndex::default();
+
         let active_requirements = requirements.iter().filter(|requirement| {
             requirement.evaluate_markers(Some(self.interpreter.markers()), &[])
         });
@@ -401,7 +408,7 @@ impl BuildContext for BuildDispatch<'_> {
             self.constraints,
             &modifiers,
             &hasher,
-            &self.shared_state.index,
+            &index,
             DistributionDatabase::new(
                 self.client,
                 self,
@@ -431,7 +438,7 @@ impl BuildContext for BuildDispatch<'_> {
             Conflicts::empty(),
             Some(tags),
             self.flat_index,
-            &self.shared_state.index,
+            &index,
             &hasher,
             self,
             EmptyInstalledPackages,
