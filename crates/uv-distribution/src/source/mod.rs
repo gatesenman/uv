@@ -3299,6 +3299,22 @@ impl StaticMetadata {
             })
         });
 
+        // Editable wheels may add runtime dependencies that are absent from the
+        // static `pyproject.toml` (PEP 660), e.g. hatchling's `editables` when
+        // `dev-mode-exact = true`. Skip the static short-circuit so metadata comes
+        // from `prepare_metadata_for_build_editable` / the built editable wheel.
+        // See https://github.com/astral-sh/uv/issues/23629
+        if source.is_editable() {
+            debug!("Skipping static metadata for editable source: {source}");
+            if source.is_source_tree() {
+                return Ok(if dynamic {
+                    Self::Dynamic
+                } else {
+                    Self::None
+                });
+            }
+        }
+
         // Attempt to read static metadata from the `pyproject.toml`.
         if let Some(pyproject_toml) = pyproject_toml {
             match ResolutionMetadata::parse_pyproject_toml(pyproject_toml, source.version()) {
